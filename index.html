@@ -295,7 +295,8 @@
 
 <footer>
   NeoTPN · Order-set formatted · Integrated with NICU Feeding Guideline (Revised Dec 2024) · Verify all doses independently before ordering.<br>
-  Salt elemental factors: Na phosphate 1.33 mEq Na/mmol · K phosphate 1.47 mEq K/mmol · Ca gluconate 0.465 mEq elemental Ca per 100 mg salt. Ca/P solubility is a conservative estimate — confirm with pharmacy.
+  Salt elemental factors: Na phosphate 1.33 mEq Na/mmol · K phosphate 1.47 mEq K/mmol · Ca gluconate 0.465 mEq elemental Ca per 100 mg salt. Ca/P solubility is a conservative estimate — confirm with pharmacy.<br>
+  Ca:P ratio shown as mEq Ca : mmol P. Goal 2–3:1 preterm (GA &lt;37 wk), 2–2.5:1 term.
 </footer>
 
 </div>
@@ -686,9 +687,13 @@ function calc() {
   const npc = kcalDex + kcalLip;
   const nitrogenG = aaGramsDay / 6.25, npcN = nitrogenG > 0 ? npc / nitrogenG : 0;
 
-  // Ca:P (mass ratio, elemental)
+  // Ca:P ratios
   const pMgDay = phosTot * wt * 31;
-  const caPRatio = pMgDay > 0 ? caElemMgDay / pMgDay : 0;
+  const caPRatio = pMgDay > 0 ? caElemMgDay / pMgDay : 0;       // mass ratio (elemental)
+  const caPmeq = phosTot > 0 ? caMeqKg / phosTot : 0;           // mEq Ca : mmol P (neonatal shorthand)
+  const preterm = num('ga') < 37;
+  const caPtargetLow = 2;
+  const caPtargetHigh = preterm ? 3 : 2.5;
   const caPsum = caL + phL;
 
   // Additive totals
@@ -707,7 +712,7 @@ function calc() {
     caGlucMgDay, caElemMgDay, caMeqDay, caMeqKg, caL,
     naL, kL, clL, acL, phL, mgL,
     osm, kcalDex, kcalAA, kcalLip, kcalTotal, kcalPerKg, npc, npcN,
-    caPRatio, caPsum,
+    caPRatio, caPmeq, caPtargetLow, caPtargetHigh, preterm, caPsum,
     cysTotalMg, cysMgPerG, carnitine, carnitineMgDay, selenium, seleniumMcgDay, zinc, zincMcgDay,
     heparin, mviOn, mviVol, enteralVol, otherVol, additiveVol, feedsInTFG
   };
@@ -782,6 +787,7 @@ function renderOrders(r) {
     row('Lipid', fmt(r.kcalLip,1), 'kcal') +
     row('Non-protein', fmt(r.npc,1), 'kcal') +
     row('NPC:N ratio', fmt(r.npcN,0), ':1') +
+    row('Ca:P (mEq:mmol)', fmt(r.caPmeq,2), ':1') +
     row('Ca:P mass ratio', fmt(r.caPRatio,2), ':1');
 
   $('totalsBar').innerHTML = `
@@ -827,6 +833,15 @@ function renderSafety(r) {
   else if (r.caPsum < sumLimit) { capCls='warn'; capMsg=`Sum ${fmt(r.caPsum,0)} near limit ${sumLimit}`; }
   else { capCls='alert'; capMsg=`Sum ${fmt(r.caPsum,0)} > ${sumLimit} — precipitation risk`; }
   cards.push(card('Ca + P (mEq/L + mmol/L)', fmt(r.caPsum,0), '', capCls, capMsg));
+
+  // Ca:P ratio (mEq Ca : mmol P) vs preterm/term goal
+  const grp = r.preterm ? 'preterm' : 'term';
+  let crCls, crMsg;
+  if (r.phosTot <= 0) { crCls='neutral'; crMsg='No phosphate ordered'; }
+  else if (r.caPmeq < r.caPtargetLow) { crCls='warn'; crMsg=`Below ${grp} goal ${r.caPtargetLow}–${r.caPtargetHigh}:1 — relatively P-heavy`; }
+  else if (r.caPmeq > r.caPtargetHigh) { crCls='warn'; crMsg=`Above ${grp} goal ${r.caPtargetLow}–${r.caPtargetHigh}:1 — relatively Ca-heavy`; }
+  else { crCls='ok'; crMsg=`Within ${grp} goal ${r.caPtargetLow}–${r.caPtargetHigh}:1`; }
+  cards.push(card('Ca:P ratio (mEq:mmol)', fmt(r.caPmeq,2)+':1', '', crCls, crMsg));
 
   let naCls='ok', naMsg='Reasonable total Na';
   if (r.naTot > 5) { naCls='warn'; naMsg='High total Na — verify intent'; }
