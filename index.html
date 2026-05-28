@@ -1,0 +1,890 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>NeoTPN — Neonatal Parenteral Nutrition Calculator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,400&family=IBM+Plex+Sans:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #f5f3ee; --surface: #faf8f3; --ink: #14110c; --muted: #6b655c;
+    --line: #d9d4c7; --line-soft: #e8e3d6; --accent: #14505a; --accent-soft: #e4ece8;
+    --ok: #2f6e4d; --ok-soft: #e0ede4; --warn: #b57206; --warn-soft: #f5e8cf;
+    --alert: #9a2a2a; --alert-soft: #f1d9d9;
+    --serif: 'Fraunces', Georgia, serif; --sans: 'IBM Plex Sans', -apple-system, sans-serif; --mono: 'JetBrains Mono', 'SF Mono', monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--ink); font-family: var(--sans); font-size: 14px; line-height: 1.5; padding: 24px 20px 60px; min-height: 100vh; }
+  .container { max-width: 1320px; margin: 0 auto; }
+
+  header { border-bottom: 1px solid var(--line); padding-bottom: 18px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; }
+  .brand h1 { font-family: var(--serif); font-weight: 500; font-size: 34px; letter-spacing: -0.02em; line-height: 1; }
+  .brand .tag { font-family: var(--serif); font-style: italic; font-size: 14px; color: var(--muted); margin-top: 6px; }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+  button.btn { font-family: var(--sans); font-size: 12px; font-weight: 500; letter-spacing: 0.03em; text-transform: uppercase; padding: 8px 14px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; transition: all 0.15s; border-radius: 2px; }
+  button.btn:hover { background: var(--ink); color: var(--surface); border-color: var(--ink); }
+  button.btn.primary { background: var(--accent); color: white; border-color: var(--accent); }
+  button.btn.primary:hover { background: #0d3b42; border-color: #0d3b42; }
+
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  @media (max-width: 960px) { .grid { grid-template-columns: 1fr; } }
+
+  .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 3px; }
+  .panel-header { padding: 14px 18px 10px; border-bottom: 1px solid var(--line-soft); display: flex; justify-content: space-between; align-items: baseline; }
+  .panel-header h2 { font-family: var(--serif); font-weight: 500; font-size: 18px; letter-spacing: -0.01em; }
+  .panel-header .note { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
+  .panel-body { padding: 14px 18px 18px; }
+
+  .field { display: grid; grid-template-columns: 1fr 110px 96px; align-items: center; gap: 10px; padding: 7px 0; border-bottom: 1px dashed var(--line-soft); }
+  .field:last-child { border-bottom: none; }
+  .field label { font-size: 13px; color: var(--ink); }
+  .field .hint { display: block; font-size: 10px; color: var(--muted); margin-top: 1px; letter-spacing: 0.02em; }
+  .field input[type="number"], .field select { font-family: var(--mono); font-size: 13px; font-weight: 500; padding: 6px 8px; border: 1px solid var(--line); background: white; text-align: right; width: 100%; border-radius: 2px; color: var(--ink); }
+  .field input[type="number"]:focus, .field select:focus { outline: none; border-color: var(--accent); background: var(--accent-soft); }
+  .field .unit { font-family: var(--mono); font-size: 10px; color: var(--muted); }
+  .field .protocolHint { font-family: var(--mono); font-size: 10px; color: var(--accent); font-weight: 500; margin-top: 2px; display: block; }
+
+  .subhead { font-family: var(--sans); font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; color: var(--accent); margin: 12px 0 2px; padding-top: 8px; border-top: 1px solid var(--line-soft); }
+  .subhead:first-child { border-top: none; padding-top: 0; margin-top: 0; }
+
+  .patient-bar { background: var(--surface); border: 1px solid var(--line); border-radius: 3px; padding: 14px 18px; margin-bottom: 14px; display: grid; grid-template-columns: repeat(5, 1fr) auto; gap: 16px; align-items: end; }
+  .patient-field label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); display: block; margin-bottom: 4px; }
+  .patient-field input, .patient-field select { font-family: var(--mono); font-size: 14px; font-weight: 500; padding: 7px 9px; border: 1px solid var(--line); background: white; width: 100%; border-radius: 2px; }
+  @media (max-width: 900px) { .patient-bar { grid-template-columns: 1fr 1fr; } }
+
+  .protocol-ribbon { background: linear-gradient(to right, var(--accent) 0%, #0d3b42 100%); color: #f5f3ee; border-radius: 3px; padding: 14px 18px; margin-bottom: 20px; display: grid; grid-template-columns: 220px 1fr auto; gap: 18px; align-items: center; }
+  .protocol-title { font-family: var(--serif); font-size: 16px; font-weight: 500; line-height: 1.2; }
+  .protocol-title .small { display: block; font-size: 11px; font-family: var(--sans); font-style: normal; color: #a9d1cc; text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 3px; font-weight: 400; }
+  .protocol-targets { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; }
+  .pt-item { border-left: 1px solid #2a6770; padding-left: 12px; }
+  .pt-item .lbl { font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: #a9d1cc; }
+  .pt-item .v { font-family: var(--mono); font-size: 15px; font-weight: 500; color: #f5f3ee; }
+  .pt-item .v .u { font-size: 10px; color: #a9d1cc; margin-left: 2px; }
+  .protocol-notes { grid-column: 1 / -1; font-family: var(--serif); font-style: italic; font-size: 13px; color: #c8e0dd; padding-top: 10px; margin-top: 8px; border-top: 1px solid #2a6770; }
+  .protocol-notes .tag { display: inline-block; background: #0d3b42; color: #f5f3ee; font-family: var(--sans); font-style: normal; font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; padding: 2px 8px; border-radius: 2px; margin-right: 8px; margin-bottom: 2px; }
+  .protocol-apply button { background: #f5f3ee; color: var(--accent); border-color: #f5f3ee; font-weight: 600; }
+  .protocol-apply button:hover { background: #fff; color: var(--accent); }
+  @media (max-width: 900px) { .protocol-ribbon { grid-template-columns: 1fr; } .protocol-targets { grid-template-columns: repeat(2, 1fr); } }
+
+  .output-panel { background: var(--ink); color: #f5f3ee; border-color: var(--ink); }
+  .output-panel .panel-header { border-bottom-color: #2d2a24; }
+  .output-panel .panel-header h2 { color: #f5f3ee; }
+  .output-panel .panel-header .note { color: #a9a394; }
+  .orders-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 20px; margin-bottom: 14px; }
+  .order-row { display: flex; justify-content: space-between; align-items: baseline; padding: 6px 0; border-bottom: 1px dashed #2d2a24; font-size: 13px; }
+  .order-row .k { color: #c9c2b2; }
+  .order-row .v { font-family: var(--mono); font-weight: 500; font-size: 13px; color: #f5f3ee; }
+  .order-row .v .u { color: #a9a394; font-size: 11px; margin-left: 3px; }
+  .order-row.zero .v { color: #76706320; }
+  .order-row.zero .v { color: #777067; }
+  .section-title { font-family: var(--serif); font-style: italic; font-size: 13px; color: #a9a394; margin-top: 14px; margin-bottom: 6px; padding-bottom: 4px; border-bottom: 1px solid #2d2a24; }
+  .section-title:first-child { margin-top: 0; }
+
+  .safety-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .safety-card { padding: 10px 12px; border-radius: 2px; border: 1px solid; font-size: 12px; }
+  .safety-card .lbl { font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; font-weight: 600; margin-bottom: 4px; }
+  .safety-card .val { font-family: var(--mono); font-size: 15px; font-weight: 500; }
+  .safety-card .val .u { font-size: 10px; font-weight: 400; margin-left: 3px; opacity: 0.75; }
+  .safety-card .msg { font-size: 11px; margin-top: 3px; font-style: italic; opacity: 0.85; }
+  .ok { background: var(--ok-soft); border-color: #c2d8c9; color: var(--ok); }
+  .warn { background: var(--warn-soft); border-color: #e6d1a3; color: var(--warn); }
+  .alert { background: var(--alert-soft); border-color: #dfbcbc; color: var(--alert); }
+  .neutral { background: #f0ede3; border-color: var(--line); color: var(--ink); }
+
+  .totals { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; padding: 14px 18px; background: var(--accent-soft); border-top: 1px solid #c5d4d0; }
+  .total-item .lbl { font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+  .total-item .v { font-family: var(--mono); font-size: 18px; font-weight: 500; color: var(--accent); margin-top: 2px; }
+  .total-item .v .u { font-size: 11px; color: var(--muted); margin-left: 3px; }
+
+  /* Computed electrolyte totals readout */
+  .elyte-totals { margin-top: 12px; padding: 10px 12px; background: #f0ede3; border: 1px solid var(--line); border-radius: 2px; }
+  .elyte-totals .et-title { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); margin-bottom: 6px; }
+  .elyte-totals .et-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px 12px; }
+  .et-item { display: flex; justify-content: space-between; font-size: 12px; border-bottom: 1px dotted var(--line); padding-bottom: 2px; }
+  .et-item .k { color: var(--muted); }
+  .et-item .v { font-family: var(--mono); font-weight: 500; color: var(--accent); }
+
+  .helper-box { padding: 10px 12px; background: var(--accent-soft); border: 1px solid #c5d4d0; border-radius: 2px; margin-bottom: 14px; }
+  .helper-box .hb-title { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; color: var(--accent); margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }
+  .helper-box .hb-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; align-items: end; }
+  .helper-box .hb-field label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); display: block; margin-bottom: 3px; }
+  .helper-box .hb-field input { font-family: var(--mono); font-size: 13px; font-weight: 500; padding: 5px 7px; border: 1px solid var(--line); background: white; width: 100%; text-align: right; border-radius: 2px; }
+  .helper-box button { padding: 6px 10px; font-size: 11px; }
+
+  .bg-helper { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 10px 12px; background: #f0ede3; border-radius: 2px; border: 1px solid var(--line); margin-top: 10px; }
+  .bg-helper label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+  .bg-helper input { font-family: var(--mono); font-size: 14px; font-weight: 500; padding: 5px 8px; border: 1px solid var(--line); background: white; width: 100%; text-align: right; border-radius: 2px; }
+  .bg-recommendation { grid-column: 1 / -1; font-family: var(--serif); font-style: italic; font-size: 13px; color: var(--accent); padding-top: 6px; border-top: 1px dashed var(--line); }
+
+  .ladder-panel { margin-top: 20px; display: none; }
+  .ladder-panel.open { display: block; }
+  .ladder-table { width: 100%; font-family: var(--mono); font-size: 12px; border-collapse: collapse; }
+  .ladder-table th, .ladder-table td { padding: 6px 8px; border-bottom: 1px solid var(--line-soft); text-align: center; }
+  .ladder-table th { font-family: var(--sans); font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 600; background: var(--surface); }
+  .ladder-table td.notes-cell { font-family: var(--serif); font-style: italic; font-size: 11px; text-align: left; color: var(--muted); max-width: 220px; }
+  .ladder-table tr.current-dol { background: var(--accent-soft); }
+  .ladder-table tr.current-dol td { font-weight: 600; color: var(--accent); }
+
+  footer { text-align: center; font-family: var(--serif); font-style: italic; font-size: 12px; color: var(--muted); margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--line); }
+
+  @media print {
+    body { background: white; padding: 12px; font-size: 11px; }
+    button, .actions, .protocol-apply, .bg-helper, .helper-box { display: none !important; }
+    .panel, .patient-bar, .protocol-ribbon { break-inside: avoid; }
+    .output-panel { background: white !important; color: black !important; border-color: #333 !important; }
+    .output-panel .panel-header h2, .order-row .v, .order-row .k, .section-title { color: black !important; }
+    .order-row.zero .v { color: #999 !important; }
+    .protocol-ribbon { background: white !important; color: black !important; border: 1px solid #333 !important; }
+    .protocol-title, .pt-item .v, .protocol-notes { color: black !important; }
+    .pt-item .lbl, .protocol-title .small, .pt-item .v .u { color: #555 !important; }
+    .pt-item { border-left-color: #999 !important; }
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+
+<header>
+  <div class="brand">
+    <h1>NeoTPN</h1>
+    <div class="tag">Parenteral nutrition calculator · order-set formatted · Feeding Guideline integrated</div>
+  </div>
+  <div class="actions">
+    <button class="btn" onclick="toggleLadder()">Show full protocol</button>
+    <button class="btn" onclick="loadProtocolDefaults()">Apply protocol</button>
+    <button class="btn" onclick="resetAll()">Reset</button>
+    <button class="btn primary" onclick="window.print()">Print orders</button>
+  </div>
+</header>
+
+<div class="patient-bar">
+  <div class="patient-field"><label>Current weight (kg)</label><input type="number" id="weight" step="0.01" value="1.00" oninput="recalc()" /></div>
+  <div class="patient-field"><label>Birth weight (g)</label><input type="number" id="bw" step="10" value="1000" oninput="recalc()" /></div>
+  <div class="patient-field"><label>Gestational age (wk)</label><input type="number" id="ga" step="1" value="28" oninput="recalc()" /></div>
+  <div class="patient-field"><label>Day of life</label><input type="number" id="dol" step="1" value="3" oninput="recalc()" /></div>
+  <div class="patient-field"><label>Line type</label>
+    <select id="line" onchange="recalc()"><option value="central">Central</option><option value="peripheral">Peripheral</option></select>
+  </div>
+  <div class="patient-field"><label style="visibility:hidden">.</label><button class="btn" onclick="loadProtocolDefaults()" style="width:100%;padding:7px">Apply protocol</button></div>
+</div>
+
+<div class="protocol-ribbon" id="protocolRibbon">
+  <div class="protocol-title" id="protocolTitle"><span class="small">Active protocol</span>1000-1499g · DOL 3</div>
+  <div class="protocol-targets" id="protocolTargets"></div>
+  <div class="protocol-apply"><button class="btn" onclick="loadProtocolDefaults()">Apply</button></div>
+  <div class="protocol-notes" id="protocolNotes"></div>
+</div>
+
+<div class="ladder-panel" id="ladderPanel">
+  <div class="panel">
+    <div class="panel-header"><h2 id="ladderTitle">Full protocol ladder</h2><span class="note" id="ladderMeta">14-day schedule</span></div>
+    <div class="panel-body" style="overflow-x:auto"><table class="ladder-table" id="ladderTable"></table></div>
+  </div>
+</div>
+
+<div class="grid">
+  <div>
+    <!-- Fluids & macros -->
+    <div class="panel" style="margin-bottom:20px">
+      <div class="panel-header"><h2>Fluids &amp; Macronutrients</h2><span class="note">Goal-based</span></div>
+      <div class="panel-body">
+        <div class="field">
+          <label>Total fluid intake<span class="hint">TFG goal per protocol</span><span class="protocolHint" id="hint-tfi"></span></label>
+          <input type="number" id="tfi" step="1" value="110" oninput="recalc()" /><span class="unit">mL/kg/d</span>
+        </div>
+        <div class="field">
+          <label>Enteral feeds volume<span class="hint">subtracted unless trophic</span><span class="protocolHint" id="hint-enteral"></span></label>
+          <input type="number" id="enteral" step="1" value="60" oninput="recalc()" /><span class="unit">mL/kg/d</span>
+        </div>
+        <div class="field">
+          <label>Feeds counted in TFG?<span class="hint">trophic / colostrum not counted</span></label>
+          <select id="feedsInTFG" onchange="recalc()"><option value="1">Yes — subtract from TPN</option><option value="0">No — trophic (additive)</option></select><span class="unit"></span>
+        </div>
+        <div class="field"><label>Other fluids (meds, flushes, NS)</label><input type="number" id="otherFluids" step="1" value="0" oninput="recalc()" /><span class="unit">mL/kg/d</span></div>
+        <div class="field">
+          <label>Dextrose — GIR target<span class="hint">min 4 (≥500g), min 3 (&lt;500g)</span></label>
+          <input type="number" id="gir" step="0.1" value="9" oninput="recalc()" /><span class="unit">mg/kg/min</span>
+        </div>
+        <div class="field">
+          <label>Amino acids 10%<span class="hint">TrophAmine / Premasol</span><span class="protocolHint" id="hint-aa"></span></label>
+          <input type="number" id="aa" step="0.1" value="2.5" oninput="recalc()" /><span class="unit">g/kg/d</span>
+        </div>
+        <div class="field">
+          <label>Lipid<span class="hint">SMOF &lt;1000g or cholestasis; IL otherwise</span><span class="protocolHint" id="hint-lipid"></span></label>
+          <input type="number" id="lipid" step="0.1" value="2" oninput="recalc()" /><span class="unit">g/kg/d</span>
+        </div>
+        <div class="field">
+          <label>Lipid type</label>
+          <select id="lipidType" onchange="recalc()"><option value="IL">Intralipid (IL) 20%</option><option value="SMOF">SMOFlipid 20%</option></select><span class="unit"></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Electrolytes (net targets + anion split) -->
+    <div class="panel" style="margin-bottom:20px">
+      <div class="panel-header"><h2>Electrolytes</h2><span class="note">Net targets → salts</span></div>
+      <div class="panel-body">
+
+        <div class="field"><label>Sodium<span class="hint">total target; allocated into salts below</span></label><input type="number" id="na" step="0.1" value="3" oninput="recalc()" /><span class="unit">mEq/kg/d</span></div>
+        <div class="field"><label>Potassium<span class="hint">after diuresis; labs target K &lt;4</span></label><input type="number" id="k" step="0.1" value="2" oninput="recalc()" /><span class="unit">mEq/kg/d</span></div>
+        <div class="field"><label>Phosphate<span class="hint">labs target Phos &gt;4.5 on TPN</span></label><input type="number" id="phos" step="0.1" value="1.5" oninput="recalc()" /><span class="unit">mmol/kg/d</span></div>
+
+        <div class="field"><label>Anion distribution<span class="hint">Cl : acetate split of remaining Na &amp; K</span></label>
+          <select id="anionRatio" onchange="recalc()">
+            <option value="all_cl">All chloride</option>
+            <option value="all_ac">All acetate</option>
+            <option value="1_1" selected>Balanced (1:1 Cl:acetate)</option>
+            <option value="2_1">2:1 chloride:acetate</option>
+            <option value="1_2">1:2 chloride:acetate</option>
+          </select><span class="unit"></span></div>
+
+        <div class="field"><label>Calcium gluconate<span class="hint">dose; ordered as mg/100 mL (shown in orders)</span></label><input type="number" id="ca" step="0.1" value="3" oninput="recalc()" /><span class="unit">mEq/kg/d</span></div>
+        <div class="field"><label>Magnesium sulfate<span class="hint">labs target Mg &gt;2</span></label><input type="number" id="mg" step="0.05" value="0.3" oninput="recalc()" /><span class="unit">mEq/kg/d</span></div>
+
+        <div class="elyte-totals">
+          <div class="et-title">Resulting salts → enter these in the order set</div>
+          <div class="et-grid" id="elyteTotals"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Additives -->
+    <div class="panel">
+      <div class="panel-header"><h2>Additives</h2><span class="note">Order-set items</span></div>
+      <div class="panel-body">
+        <div class="field"><label>Cysteine<span class="hint">dosing rate; total mg shown in orders</span></label><input type="number" id="cysteine" step="1" value="40" oninput="recalc()" /><span class="unit">mg/g AA</span></div>
+        <div class="field"><label>Levocarnitine</label><input type="number" id="carnitine" step="1" value="0" oninput="recalc()" /><span class="unit">mg/kg/d</span></div>
+        <div class="field"><label>Selenium</label><input type="number" id="selenium" step="0.5" value="2" oninput="recalc()" /><span class="unit">mcg/kg/d</span></div>
+        <div class="field"><label>Zinc sulfate</label><input type="number" id="zinc" step="10" value="400" oninput="recalc()" /><span class="unit">mcg/kg/d</span></div>
+        <div class="field"><label>Heparin</label><input type="number" id="heparin" step="0.1" value="0.5" oninput="recalc()" /><span class="unit">units/mL</span></div>
+        <div class="field"><label>Multivitamin (MVI-peds)<span class="hint">weight-based: 2 mL/kg, max 5 mL</span></label>
+          <select id="mvi" onchange="recalc()"><option value="1">Yes (weight-based)</option><option value="0">No</option></select><span class="unit"></span></div>
+      </div>
+    </div>
+  </div>
+
+  <div>
+    <div class="panel output-panel" style="margin-bottom:20px">
+      <div class="panel-header"><h2>Orders</h2><span class="note">As entered in order set</span></div>
+      <div class="panel-body">
+        <div class="section-title">Base solution</div>
+        <div class="orders-grid" id="ordersBase"></div>
+        <div class="section-title">Electrolytes (order-set entry)</div>
+        <div class="orders-grid" id="ordersElytes"></div>
+        <div class="section-title">Additives</div>
+        <div class="orders-grid" id="ordersAdditives"></div>
+        <div class="section-title">Intravenous lipid (separate)</div>
+        <div class="orders-grid" id="ordersIL"></div>
+        <div class="section-title">Final concentrations</div>
+        <div class="orders-grid" id="ordersConc"></div>
+        <div class="section-title">Caloric breakdown</div>
+        <div class="orders-grid" id="ordersKcal"></div>
+      </div>
+      <div class="totals" id="totalsBar"></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-header"><h2>Safety &amp; Advisory</h2><span class="note">Live checks</span></div>
+      <div class="panel-body"><div class="safety-grid" id="safetyGrid"></div></div>
+    </div>
+  </div>
+</div>
+
+<footer>
+  NeoTPN · Order-set formatted · Integrated with NICU Feeding Guideline (Revised Dec 2024) · Verify all doses independently before ordering.<br>
+  Salt elemental factors: Na phosphate 1.33 mEq Na/mmol · K phosphate 1.47 mEq K/mmol · Ca gluconate 0.465 mEq elemental Ca per 100 mg salt. Ca/P solubility is a conservative estimate — confirm with pharmacy.
+</footer>
+
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const num = id => parseFloat($(id).value) || 0;
+const fmt = (n, d = 1) => isFinite(n) ? n.toFixed(d) : '—';
+const midpoint = v => Array.isArray(v) ? (v[0] + v[1]) / 2 : v;
+const rangeStr = v => Array.isArray(v) ? `${v[0]}–${v[1]}` : `${v}`;
+const r1 = n => Math.round(n * 10) / 10;
+
+// Salt → elemental conversion factors
+const NA_PER_NAPHOS = 4 / 3;    // 1.333 mEq Na per mmol phosphate
+const K_PER_KPHOS  = 4.4 / 3;   // 1.467 mEq K per mmol phosphate
+// Calcium gluconate: 100 mg salt = 9.3 mg elemental Ca = 0.465 mEq Ca
+const CA_MEQ_PER_MG = 0.465 / 100;   // mEq Ca per mg gluconate
+const CA_ELEM_PER_MG = 9.3 / 100;    // mg elemental Ca per mg gluconate
+
+/* ============================================================
+   INSTITUTIONAL PROTOCOL DATA (NICU Feeding Guideline, Dec 2024)
+   ============================================================ */
+const PROTOCOL = {
+  'u500': { label:'<500 g Feeding Guideline', range:[0,500], lipidType:'SMOF', girMin:3, trophicDays:3,
+    initialEnteral:'15–20 mL/kg/d, trophic ×3 days (not in TFG)', advance:'20 mL/kg/d DOL 4–7, then 20–30 (÷q12h)', header:'Day of Feeds',
+    days:[
+      {dol:1,enteral:[15,20],tfg:120,aa:[3.5,4],lipid:2,notes:'Trophic — not in TFG'},
+      {dol:2,enteral:[15,20],tfg:130,aa:[3.5,4],lipid:3,notes:'Trophic — not in TFG'},
+      {dol:3,enteral:[15,20],tfg:130,aa:[3.5,4],lipid:3,notes:'Trophic — not in TFG'},
+      {dol:4,enteral:[35,40],tfg:150,aa:[3.5,4],lipid:3,notes:''},
+      {dol:5,enteral:[55,60],tfg:150,aa:[3,3.5],lipid:3,notes:''},
+      {dol:6,enteral:[55,60],tfg:150,aa:[2.5,3.5],lipid:2,notes:'FORTIFY ~60 mL/kg/d · 1mL PVS + 0.5mL DEKA 3x/wk'},
+      {dol:7,enteral:[75,80],tfg:160,aa:[1.5,2.5],lipid:2,notes:''},
+      {dol:8,enteral:[95,110],tfg:null,aa:[1,2],lipid:[0,2],notes:''},
+      {dol:9,enteral:[95,110],tfg:null,aa:null,lipid:null,notes:'Start Na 2–4 mEq/kg'},
+      {dol:10,enteral:[115,140],tfg:null,aa:null,lipid:null,notes:'D/c central line ~100–120 mL/kg'},
+      {dol:11,enteral:[135,160],tfg:null,aa:null,lipid:null,notes:''},
+      {dol:12,enteral:[155,160],tfg:null,aa:null,lipid:null,notes:''},
+      {dol:13,enteral:160,tfg:null,aa:null,lipid:null,notes:''},
+      {dol:14,enteral:160,tfg:null,aa:null,lipid:null,notes:'Obtain RFP · Ferrous sulfate 4 mg/kg'}
+    ]},
+  '500_750': { label:'500–750 g Feeding Guideline', range:[500,750], lipidType:'SMOF', girMin:4, trophicDays:0,
+    initialEnteral:'15–20 mL/kg/d', advance:'20–30 mL/kg/d',
+    days:[
+      {dol:1,enteral:[15,20],tfg:100,aa:[3.5,4],lipid:3,notes:''},
+      {dol:2,enteral:[35,50],tfg:120,aa:[3.5,4],lipid:3,notes:''},
+      {dol:3,enteral:[55,80],tfg:120,aa:[3,3.5],lipid:[2,3],notes:''},
+      {dol:4,enteral:[55,80],tfg:130,aa:[2,3],lipid:[0,2],notes:'FORTIFY ~60 mL/kg/d'},
+      {dol:5,enteral:[75,110],tfg:140,aa:[1.5,2.5],lipid:[0,2],notes:'1mL PVS + 0.5mL DEKA 3x/wk'},
+      {dol:6,enteral:[95,130],tfg:140,aa:[1,2],lipid:null,notes:'D/c central line ~100–120 mL/kg'},
+      {dol:7,enteral:[115,140],tfg:150,aa:null,lipid:null,notes:''},
+      {dol:8,enteral:[135,160],tfg:null,aa:null,lipid:null,notes:''},
+      {dol:9,enteral:[150,160],tfg:null,aa:null,lipid:null,notes:''},
+      {dol:10,enteral:[150,160],tfg:null,aa:null,lipid:null,notes:''},
+      {dol:11,enteral:[150,160],tfg:null,aa:null,lipid:null,notes:''},
+      {dol:12,enteral:[150,160],tfg:null,aa:null,lipid:null,notes:''},
+      {dol:13,enteral:[150,160],tfg:null,aa:null,lipid:null,notes:''},
+      {dol:14,enteral:160,tfg:null,aa:null,lipid:null,notes:'Obtain RFP · Ferrous sulfate 4 mg/kg'}
+    ]},
+  '750_999': { label:'750–999 g Feeding Guideline', range:[750,1000], lipidType:'SMOF', girMin:4, trophicDays:0,
+    initialEnteral:'20 mL/kg/d', advance:'20–30 mL/kg/d',
+    days:[
+      {dol:1,enteral:[20,30],tfg:90,aa:[3.5,4],lipid:3,notes:''},
+      {dol:2,enteral:[40,60],tfg:110,aa:[3,4],lipid:3,notes:''},
+      {dol:3,enteral:60,tfg:120,aa:[2,3],lipid:2,notes:'FORTIFY (HMF+4)'},
+      {dol:4,enteral:[80,90],tfg:120,aa:[1.5,2.5],lipid:[0,2],notes:''},
+      {dol:5,enteral:[100,120],tfg:130,aa:[1,2],lipid:null,notes:'400 IU Vit D'},
+      {dol:6,enteral:[120,150],tfg:140,aa:[1,1.5],lipid:null,notes:'D/c central line'},
+      {dol:7,enteral:[140,160],tfg:150,aa:null,lipid:null,notes:''},
+      {dol:8,enteral:[140,160],tfg:null,aa:null,lipid:null,notes:''},
+      {dol:9,enteral:[140,160],tfg:null,aa:null,lipid:null,notes:''},
+      {dol:10,enteral:[140,160],tfg:null,aa:null,lipid:null,notes:''},
+      {dol:11,enteral:[140,160],tfg:null,aa:null,lipid:null,notes:''},
+      {dol:12,enteral:[140,160],tfg:null,aa:null,lipid:null,notes:''},
+      {dol:13,enteral:[140,160],tfg:null,aa:null,lipid:null,notes:''},
+      {dol:14,enteral:[140,160],tfg:null,aa:null,lipid:null,notes:'Obtain RFP · Ferrous sulfate 4 mg/kg'}
+    ]},
+  '1000_1499': { label:'1000–1499 g Feeding Guideline', range:[1000,1500], lipidType:'IL', girMin:4, trophicDays:0,
+    initialEnteral:'20–30 mL/kg/d', advance:'30 mL/kg/d',
+    days:[
+      {dol:1,enteral:[20,30],tfg:80,aa:4,lipid:3,notes:''},
+      {dol:2,enteral:[50,60],tfg:100,aa:3.5,lipid:3,notes:''},
+      {dol:3,enteral:60,tfg:110,aa:2.5,lipid:2,notes:'FORTIFY (HMF+4)'},
+      {dol:4,enteral:90,tfg:120,aa:2,lipid:2,notes:'400 IU Vit D'},
+      {dol:5,enteral:120,tfg:130,aa:null,lipid:null,notes:'D/c central line'},
+      {dol:6,enteral:150,tfg:150,aa:null,lipid:null,notes:''},
+      {dol:7,enteral:150,tfg:null,aa:null,lipid:null,notes:''},
+      {dol:8,enteral:150,tfg:null,aa:null,lipid:null,notes:''},
+      {dol:9,enteral:150,tfg:null,aa:null,lipid:null,notes:''},
+      {dol:10,enteral:150,tfg:null,aa:null,lipid:null,notes:''},
+      {dol:11,enteral:150,tfg:null,aa:null,lipid:null,notes:''},
+      {dol:12,enteral:150,tfg:null,aa:null,lipid:null,notes:''},
+      {dol:13,enteral:150,tfg:null,aa:null,lipid:null,notes:''},
+      {dol:14,enteral:150,tfg:null,aa:null,lipid:null,notes:'Obtain RFP · Ferrous sulfate 4 mg/kg'}
+    ]},
+  '1500_1999': { label:'1500–1999 g Feeding Guideline', range:[1500,2000], lipidType:'IL', girMin:4, trophicDays:0,
+    initialEnteral:'20–30 mL/kg/d', advance:'30 mL/kg/d', note:'Not all infants require TPN supplementation',
+    days:[
+      {dol:1,enteral:[20,30],tfg:75,aa:4,lipid:3,notes:''},
+      {dol:2,enteral:[50,60],tfg:85,aa:3.5,lipid:3,notes:''},
+      {dol:3,enteral:60,tfg:95,aa:2.5,lipid:2,notes:'FORTIFY (HMF+4 / SSC 24HP)'},
+      {dol:4,enteral:90,tfg:105,aa:2,lipid:2,notes:'Supplementation: MBM+HMF 400 IU D + 4 mg/kg Fe; SSC 24HP 200 IU D + 2 mg/kg Fe'},
+      {dol:5,enteral:120,tfg:115,aa:null,lipid:null,notes:'D/c central line'},
+      {dol:6,enteral:150,tfg:130,aa:null,lipid:null,notes:''},
+      {dol:7,enteral:150,tfg:150,aa:null,lipid:null,notes:''},
+      {dol:8,enteral:150,tfg:null,aa:null,lipid:null,notes:''},
+      {dol:9,enteral:150,tfg:null,aa:null,lipid:null,notes:''},
+      {dol:10,enteral:150,tfg:null,aa:null,lipid:null,notes:''},
+      {dol:11,enteral:150,tfg:null,aa:null,lipid:null,notes:''},
+      {dol:12,enteral:150,tfg:null,aa:null,lipid:null,notes:''},
+      {dol:13,enteral:150,tfg:null,aa:null,lipid:null,notes:''},
+      {dol:14,enteral:150,tfg:null,aa:null,lipid:null,notes:'Begin Iron'}
+    ]},
+  '2000_2499': { label:'2000–2499 g Feeding Guideline', range:[2000,2500], lipidType:'IL', girMin:4, trophicDays:0,
+    initialEnteral:'20–30 mL/kg/d', advance:'30 mL/kg/d', note:'Not all infants require TPN supplementation. Formula: Neosure 22 kCal/oz',
+    days:[
+      {dol:1,enteral:[20,30],tfg:75,aa:3.5,lipid:3,notes:''},
+      {dol:2,enteral:[30,60],tfg:85,aa:3.5,lipid:3,notes:''},
+      {dol:3,enteral:[40,60],tfg:95,aa:2.5,lipid:2,notes:'FORTIFY (HMF+4)'},
+      {dol:4,enteral:[50,90],tfg:105,aa:2,lipid:2,notes:'Supplementation: MBM+HMF 400 IU D + 4 mg/kg Fe; Neo22 1 mL PVS + 2 mg/kg Fe. Combine PVS + Fe at 3 kg.'},
+      {dol:5,enteral:[60,115],tfg:115,aa:null,lipid:null,notes:'D/c central line'},
+      {dol:6,enteral:[120,150],tfg:null,aa:null,lipid:null,notes:''},
+      {dol:7,enteral:[120,150],tfg:null,aa:null,lipid:null,notes:''},
+      {dol:8,enteral:[120,150],tfg:null,aa:null,lipid:null,notes:''},
+      {dol:9,enteral:[120,150],tfg:null,aa:null,lipid:null,notes:''},
+      {dol:10,enteral:[120,150],tfg:null,aa:null,lipid:null,notes:''},
+      {dol:11,enteral:[120,150],tfg:null,aa:null,lipid:null,notes:''},
+      {dol:12,enteral:[120,150],tfg:null,aa:null,lipid:null,notes:''},
+      {dol:13,enteral:[120,150],tfg:null,aa:null,lipid:null,notes:''},
+      {dol:14,enteral:[120,150],tfg:null,aa:null,lipid:null,notes:'Begin Iron'}
+    ]},
+  'term': { label:'≥2500 g Feeding Guideline', range:[2500,99999], lipidType:'IL', girMin:4, trophicDays:0,
+    initialEnteral:'20–30 mL/kg/d', advance:'30 mL/kg/d', note:'Volumes not appropriate for infants otherwise on MBU. <36wk: Neosure 22; >36wk: Similac Total Care.',
+    days:[
+      {dol:1,enteral:[20,30],tfg:60,aa:[3,3.5],lipid:3,notes:''},
+      {dol:2,enteral:[20,30],tfg:70,aa:[3,3.5],lipid:3,notes:''},
+      {dol:3,enteral:[40,60],tfg:80,aa:[2,2.5],lipid:2,notes:''},
+      {dol:4,enteral:[60,80],tfg:90,aa:2,lipid:2,notes:'Supplementation: <36wk 1mL PVS/Fe; >36wk 400 IU Vit D'},
+      {dol:5,enteral:[80,100],tfg:100,aa:null,lipid:null,notes:''},
+      {dol:6,enteral:[100,120],tfg:null,aa:null,lipid:null,notes:''},
+      {dol:7,enteral:[120,150],tfg:null,aa:null,lipid:null,notes:''},
+      {dol:8,enteral:[120,150],tfg:null,aa:null,lipid:null,notes:''},
+      {dol:9,enteral:[120,150],tfg:null,aa:null,lipid:null,notes:''},
+      {dol:10,enteral:[120,150],tfg:null,aa:null,lipid:null,notes:''},
+      {dol:11,enteral:[120,150],tfg:null,aa:null,lipid:null,notes:''},
+      {dol:12,enteral:[120,150],tfg:null,aa:null,lipid:null,notes:''},
+      {dol:13,enteral:[120,150],tfg:null,aa:null,lipid:null,notes:''},
+      {dol:14,enteral:[120,150],tfg:null,aa:null,lipid:null,notes:''}
+    ]}
+};
+
+function getProtocol(bw) {
+  if (bw < 500) return PROTOCOL.u500;
+  if (bw < 750) return PROTOCOL['500_750'];
+  if (bw < 1000) return PROTOCOL['750_999'];
+  if (bw < 1500) return PROTOCOL['1000_1499'];
+  if (bw < 2000) return PROTOCOL['1500_1999'];
+  if (bw < 2500) return PROTOCOL['2000_2499'];
+  return PROTOCOL.term;
+}
+function getProtocolDay(bw, dol) {
+  const p = getProtocol(bw);
+  const idx = Math.min(Math.max(dol - 1, 0), p.days.length - 1);
+  return { protocol: p, day: p.days[idx], dayIndex: idx };
+}
+
+function getProtocolColor(bw) {
+  // Colors mirror the feeding-guideline banner for each birthweight band.
+  if (bw < 500)  return { g1:'#1c4f8a', g2:'#0f2f57', line:'#3a6aa8' }; // blue
+  if (bw < 750)  return { g1:'#b5487f', g2:'#7d2f57', line:'#cc6a9b' }; // pink
+  if (bw < 1000) return { g1:'#7a5bb0', g2:'#503a79', line:'#9a7fc8' }; // purple
+  if (bw < 1500) return { g1:'#c46a26', g2:'#8a4716', line:'#d98f56' }; // orange
+  if (bw < 2000) return { g1:'#1f8fb0', g2:'#125f77', line:'#4aa9c4' }; // cyan
+  if (bw < 2500) return { g1:'#b8941f', g2:'#8a6f12', line:'#d4b948' }; // yellow/gold
+  return { g1:'#5a8a3c', g2:'#3d5f28', line:'#7aa85c' };               // green
+}
+
+/* ============================================================
+   Net targets → order-set salts
+   - Phosphate auto-allocated Na-phos / K-phos (50/50, capped so the
+     cation delivered by phosphate never exceeds that cation's target)
+   - Remaining Na & K split into chloride / acetate per anion ratio
+   - Returns the six order-set salt values (per kg)
+   Factors: Na-phos 1.33 mEq Na/mmol; K-phos 1.47 mEq K/mmol
+   ============================================================ */
+function anionFractions(mode) {
+  switch (mode) {
+    case 'all_cl': return { cl: 1, ac: 0 };
+    case 'all_ac': return { cl: 0, ac: 1 };
+    case '1_1':    return { cl: 0.5, ac: 0.5 };
+    case '2_1':    return { cl: 2/3, ac: 1/3 };
+    case '1_2':    return { cl: 1/3, ac: 2/3 };
+    default:       return { cl: 0.5, ac: 0.5 };
+  }
+}
+
+function allocateElectrolytes(naT, kT, phosT, mode) {
+  // --- Phosphate split ---
+  let naPhos = 0, kPhos = 0;
+  if (phosT > 0) {
+    if (kT <= 0) { naPhos = phosT; }
+    else if (naT <= 0) { kPhos = phosT; }
+    else {
+      kPhos = phosT / 2;
+      naPhos = phosT / 2;
+      // cap K-phos so K from phosphate ≤ K target
+      if (kPhos * K_PER_KPHOS > kT) { kPhos = kT / K_PER_KPHOS; naPhos = phosT - kPhos; }
+      // cap Na-phos so Na from phosphate ≤ Na target (shift remainder to K-phos)
+      if (naPhos * NA_PER_NAPHOS > naT) { naPhos = naT / NA_PER_NAPHOS; kPhos = phosT - naPhos; }
+    }
+  }
+  // round phosphate halves while preserving the total
+  kPhos = r1(kPhos);
+  naPhos = r1(phosT - kPhos);
+  if (naPhos < 0) { naPhos = 0; kPhos = r1(phosT); }
+
+  const naFromPhos = naPhos * NA_PER_NAPHOS;
+  const kFromPhos = kPhos * K_PER_KPHOS;
+  const remNa = Math.max(0, naT - naFromPhos);
+  const remK = Math.max(0, kT - kFromPhos);
+
+  // --- Chloride / acetate split of the remainder ---
+  const f = anionFractions(mode);
+  return {
+    naCl: r1(remNa * f.cl), naAc: r1(remNa * f.ac), naPhos,
+    kCl: r1(remK * f.cl), kAc: r1(remK * f.ac), kPhos
+  };
+}
+
+function loadProtocolDefaults() {
+  const bw = num('bw');
+  const dol = Math.round(num('dol'));
+  const { protocol, day } = getProtocolDay(bw, dol);
+
+  if (day.tfg != null) $('tfi').value = day.tfg;
+  if (day.enteral != null) $('enteral').value = Math.round(midpoint(day.enteral));
+  if (day.aa != null) $('aa').value = midpoint(day.aa);
+  if (day.lipid != null) $('lipid').value = midpoint(day.lipid);
+  $('feedsInTFG').value = (dol <= (protocol.trophicDays || 0)) ? '0' : '1';
+  $('lipidType').value = protocol.lipidType;
+  $('gir').value = Math.max(num('gir'), protocol.girMin);
+
+  // Electrolyte net targets by DOL phase
+  let naT, kT, phosT, caT, mgV;
+  if (dol < 2) { naT = 0; kT = 0; phosT = 1.0; caT = 2; mgV = 0; }
+  else if (dol < 4) { naT = 2; kT = 1; phosT = 1.2; caT = 2.5; mgV = 0.3; }
+  else {
+    naT = (protocol === PROTOCOL.u500 && dol < 9) ? 0 : 3;
+    kT = 2; phosT = 1.5; caT = 3; mgV = 0.3;
+  }
+  $('na').value = naT; $('k').value = kT; $('phos').value = phosT;
+  $('ca').value = caT; $('mg').value = mgV;
+  // leave anionRatio at whatever the user has selected
+  recalc();
+}
+
+function resetAll() {
+  if (!confirm('Reset all inputs to factory defaults?')) return;
+  $('weight').value = 1.00; $('bw').value = 1000; $('ga').value = 28;
+  $('dol').value = 3; $('line').value = 'central';
+  $('cysteine').value = 40; $('carnitine').value = 0; $('selenium').value = 2;
+  $('zinc').value = 400; $('heparin').value = 0.5; $('mvi').value = '1';
+  loadProtocolDefaults();
+}
+
+function toggleLadder() {
+  const p = $('ladderPanel'); p.classList.toggle('open');
+  if (p.classList.contains('open')) renderLadder();
+}
+function renderLadder() {
+  const bw = num('bw'), dol = Math.round(num('dol')), p = getProtocol(bw);
+  $('ladderTitle').textContent = p.label;
+  $('ladderMeta').textContent = `Start: ${p.initialEnteral} · Advance: ${p.advance}`;
+  let html = `<thead><tr><th>${p.header || 'DOL'}</th><th>Enteral (mL/kg/d)</th><th>TFG (mL/kg/d)</th><th>AA (g/kg/d)</th><th>Lipid (${p.lipidType}) g/kg/d</th><th>Notes</th></tr></thead><tbody>`;
+  p.days.forEach(d => {
+    const cur = d.dol === dol ? 'current-dol' : '';
+    html += `<tr class="${cur}"><td>${d.dol}</td><td>${d.enteral!=null?rangeStr(d.enteral):'—'}</td><td>${d.tfg!=null?d.tfg:'—'}</td><td>${d.aa!=null?rangeStr(d.aa):'—'}</td><td>${d.lipid!=null?rangeStr(d.lipid):'—'}</td><td class="notes-cell">${d.notes||''}</td></tr>`;
+  });
+  $('ladderTable').innerHTML = html + '</tbody>';
+}
+
+function renderProtocolRibbon() {
+  const bw = num('bw'), dol = Math.round(num('dol'));
+  const { protocol, day } = getProtocolDay(bw, dol);
+
+  // Recolor ribbon to match the feeding-guideline banner for this band
+  const c = getProtocolColor(bw);
+  const ribbon = $('protocolRibbon');
+  ribbon.style.background = `linear-gradient(to right, ${c.g1} 0%, ${c.g2} 100%)`;
+  ribbon.querySelectorAll('.pt-item').forEach(el => { el.style.borderLeftColor = c.line; });
+  ribbon.querySelector('.protocol-notes').style.borderTopColor = c.line;
+  const applyBtn = ribbon.querySelector('.protocol-apply button');
+  if (applyBtn) applyBtn.style.color = c.g2;
+
+  $('protocolTitle').innerHTML = `<span class="small">Active protocol</span>${protocol.label} · DOL ${dol}`;
+  const tfgStr = day.tfg != null ? `${day.tfg}` : 'off TPN';
+  const entStr = day.enteral != null ? rangeStr(day.enteral) : '—';
+  const aaStr = day.aa != null ? rangeStr(day.aa) : '—';
+  const lipStr = day.lipid != null ? rangeStr(day.lipid) : '—';
+  $('protocolTargets').innerHTML = `
+    <div class="pt-item"><div class="lbl">TFG</div><div class="v">${tfgStr}${day.tfg!=null?' <span class="u">±20</span>':''}</div></div>
+    <div class="pt-item"><div class="lbl">Enteral</div><div class="v">${entStr}<span class="u">mL/kg/d</span></div></div>
+    <div class="pt-item"><div class="lbl">AA</div><div class="v">${aaStr}<span class="u">g/kg/d</span></div></div>
+    <div class="pt-item"><div class="lbl">Lipid (${protocol.lipidType})</div><div class="v">${lipStr}<span class="u">g/kg/d</span></div></div>
+    <div class="pt-item"><div class="lbl">Min GIR</div><div class="v">${protocol.girMin}<span class="u">mg/kg/min</span></div></div>`;
+  $('hint-tfi').textContent = day.tfg != null ? `Protocol: ${day.tfg} ±20` : 'Protocol: off TPN';
+  $('hint-enteral').textContent = day.enteral != null ? `Protocol: ${entStr}` : '';
+  $('hint-aa').textContent = day.aa != null ? `Protocol: ${aaStr}` : 'Protocol: off AA';
+  $('hint-lipid').textContent = day.lipid != null ? `Protocol: ${lipStr} (${protocol.lipidType})` : 'Protocol: off lipid';
+  const notes = [];
+  if (day.notes) notes.push(`<span class="tag">DOL ${dol}</span>${day.notes}`);
+  if (protocol.trophicDays && dol <= protocol.trophicDays) notes.push(`<span class="tag">Trophic</span>Feeds not counted toward TFG (DOL 1–${protocol.trophicDays})`);
+  if (protocol.note) notes.push(`<span class="tag">Note</span>${protocol.note}`);
+  $('protocolNotes').innerHTML = notes.join('<br>') || '<span style="opacity:0.6">No special milestones for this DOL.</span>';
+  $('protocolNotes').querySelectorAll('.tag').forEach(el => { el.style.background = c.g2; });
+}
+
+/* ---------- Core calculation ---------- */
+function calc() {
+  const wt = num('weight');
+  if (wt <= 0) return null;
+  const tfi = num('tfi'), enteral = num('enteral'), feedsInTFG = num('feedsInTFG') === 1;
+  const other = num('otherFluids'), gir = num('gir'), aaGoal = num('aa');
+  const lipidGoal = num('lipid'), lipidType = $('lipidType').value, lipidPct = 20;
+
+  // Net electrolyte targets + anion ratio → salts
+  const naTarget = num('na'), kTarget = num('k'), phosTarget = num('phos');
+  const anionRatio = $('anionRatio').value;
+  const caMeqKg = num('ca');   // calcium dose entered as mEq/kg/d
+  const mg = num('mg');
+  const salts = allocateElectrolytes(naTarget, kTarget, phosTarget, anionRatio);
+  const naCl = salts.naCl, naAc = salts.naAc, naPhos = salts.naPhos;
+  const kCl = salts.kCl, kAc = salts.kAc, kPhos = salts.kPhos;
+
+  // Additives
+  const cysMgPerG = num('cysteine'), carnitine = num('carnitine'),
+        selenium = num('selenium'), zinc = num('zinc'), heparin = num('heparin');
+  const mviOn = num('mvi') === 1;
+  const line = $('line').value, bw = num('bw'), dol = Math.round(num('dol'));
+
+  // Elemental totals (per kg/d)
+  const naTot = naCl + naAc + naPhos * NA_PER_NAPHOS;
+  const kTot = kCl + kAc + kPhos * K_PER_KPHOS;
+  const clTot = naCl + kCl;
+  const acTot = naAc + kAc;
+  const phosTot = naPhos + kPhos;
+
+  // Volumes
+  const totalVol = tfi * wt;
+  const lipidGrams = lipidGoal * wt;
+  const lipidVol = lipidGrams / (lipidPct / 100);
+  const enteralVol = feedsInTFG ? enteral * wt : 0;
+  const otherVol = other * wt;
+  const mviVol = mviOn ? Math.min(2 * wt, 5) : 0;
+  const additiveVol = mviVol;
+  const tpnVol = totalVol - lipidVol - enteralVol - otherVol - additiveVol;
+  const tpnRate = tpnVol / 24;
+
+  // Dextrose
+  const dexGramsDay = gir * wt * 1.44;
+  const dexPct = tpnVol > 0 ? (dexGramsDay / tpnVol) * 100 : 0;
+
+  // AA
+  const aaGramsDay = aaGoal * wt;
+  const aaPct = tpnVol > 0 ? (aaGramsDay / tpnVol) * 100 : 0;
+  const cysMgDay = cysMgPerG * aaGramsDay;
+
+  // Calcium: dose entered as mEq/kg/d → order-set value mg gluconate per 100 mL
+  const caMeqDay = caMeqKg * wt;
+  const caGlucMgDay = CA_MEQ_PER_MG > 0 ? caMeqDay / CA_MEQ_PER_MG : 0;
+  const caElemMgDay = caGlucMgDay * CA_ELEM_PER_MG;
+  const caConc = tpnVol > 0 ? caGlucMgDay / (tpnVol / 100) : 0; // mg/100 mL for orders
+  const caL = tpnVol > 0 ? (caMeqKg * wt) / (tpnVol / 1000) : 0; // mEq/L
+
+  // Per-L concentrations
+  const perL = perKg => tpnVol > 0 ? (perKg * wt) / (tpnVol / 1000) : 0;
+  const naL = perL(naTot), kL = perL(kTot), clL = perL(clTot),
+        acL = perL(acTot), phL = perL(phosTot), mgL = perL(mg);
+
+  // Osmolarity
+  const dexPerL = tpnVol > 0 ? (dexGramsDay * 1000 / tpnVol) : 0;
+  const aaPerL = tpnVol > 0 ? (aaGramsDay * 1000 / tpnVol) : 0;
+  const osm = (dexPerL * 5) + (aaPerL * 10) + (naL * 2) + (kL * 2) + (caL * 1.4) + (mgL * 1) + (phL * 3) + (acL * 2);
+
+  // Calories
+  const kcalDex = dexGramsDay * 3.4, kcalAA = aaGramsDay * 4, kcalLip = lipidVol * 2.0;
+  const kcalTotal = kcalDex + kcalAA + kcalLip, kcalPerKg = kcalTotal / wt;
+  const npc = kcalDex + kcalLip;
+  const nitrogenG = aaGramsDay / 6.25, npcN = nitrogenG > 0 ? npc / nitrogenG : 0;
+
+  // Ca:P (mass ratio, elemental)
+  const pMgDay = phosTot * wt * 31;
+  const caPRatio = pMgDay > 0 ? caElemMgDay / pMgDay : 0;
+  const caPsum = caL + phL;
+
+  // Additive totals
+  const cysTotalMg = cysMgDay;
+  const seleniumMcgDay = selenium * wt;
+  const zincMcgDay = zinc * wt;
+  const carnitineMgDay = carnitine * wt;
+
+  return {
+    wt, bw, dol, line,
+    totalVol, tpnVol, tpnRate,
+    lipidGrams, lipidVol, lipidRate: lipidVol / 24, lipidPct, lipidType, lipidGoal,
+    dexGramsDay, dexPct, gir, aaGramsDay, aaPct, aaGoal,
+    naCl, naAc, naPhos, kCl, kAc, kPhos, caConc, mg,
+    naTot, kTot, clTot, acTot, phosTot,
+    caGlucMgDay, caElemMgDay, caMeqDay, caMeqKg, caL,
+    naL, kL, clL, acL, phL, mgL,
+    osm, kcalDex, kcalAA, kcalLip, kcalTotal, kcalPerKg, npc, npcN,
+    caPRatio, caPsum,
+    cysTotalMg, cysMgPerG, carnitine, carnitineMgDay, selenium, seleniumMcgDay, zinc, zincMcgDay,
+    heparin, mviOn, mviVol, enteralVol, otherVol, additiveVol, feedsInTFG
+  };
+}
+
+/* ---------- Render ---------- */
+const row = (k, v, u = '', zero = false) =>
+  `<div class="order-row${zero ? ' zero' : ''}"><span class="k">${k}</span><span class="v">${v}${u ? ' <span class="u">'+u+'</span>' : ''}</span></div>`;
+
+function renderElyteTotals(r) {
+  $('elyteTotals').innerHTML =
+    `<div class="et-item"><span class="k">NaCl</span><span class="v">${fmt(r.naCl,1)}</span></div>` +
+    `<div class="et-item"><span class="k">Na acetate</span><span class="v">${fmt(r.naAc,1)}</span></div>` +
+    `<div class="et-item"><span class="k">Na phos</span><span class="v">${fmt(r.naPhos,1)}</span></div>` +
+    `<div class="et-item"><span class="k">KCl</span><span class="v">${fmt(r.kCl,1)}</span></div>` +
+    `<div class="et-item"><span class="k">K acetate</span><span class="v">${fmt(r.kAc,1)}</span></div>` +
+    `<div class="et-item"><span class="k">K phos</span><span class="v">${fmt(r.kPhos,1)}</span></div>` +
+    `<div class="et-item"><span class="k">Ca glu</span><span class="v">${fmt(r.caConc,0)} mg/100mL</span></div>` +
+    `<div class="et-item"><span class="k">Cl total</span><span class="v">${fmt(r.clTot,1)} mEq</span></div>` +
+    `<div class="et-item"><span class="k">Acetate tot</span><span class="v">${fmt(r.acTot,1)} mEq</span></div>`;
+}
+
+function renderOrders(r) {
+  $('ordersBase').innerHTML =
+    row('Amino acids 10%', fmt(r.aaGoal,2), 'g/kg/d') +
+    row('Dextrose', fmt(r.dexPct,1), '%') +
+    row('TPN volume', fmt(r.tpnVol,1), 'mL/day') +
+    row('TPN rate', fmt(r.tpnRate,2), 'mL/hr') +
+    row('GIR', fmt(r.gir,1), 'mg/kg/min') +
+    row('AA (total)', fmt(r.aaGramsDay,2), 'g/day');
+
+  $('ordersElytes').innerHTML =
+    row('Sodium chloride', fmt(r.naCl,1), 'mEq/kg', r.naCl === 0) +
+    row('Sodium acetate', fmt(r.naAc,1), 'mEq/kg', r.naAc === 0) +
+    row('Sodium phosphate', fmt(r.naPhos,1), 'mmol/kg', r.naPhos === 0) +
+    row('Potassium chloride', fmt(r.kCl,1), 'mEq/kg', r.kCl === 0) +
+    row('Potassium acetate', fmt(r.kAc,1), 'mEq/kg', r.kAc === 0) +
+    row('Potassium phosphate', fmt(r.kPhos,1), 'mmol/kg', r.kPhos === 0) +
+    row('Calcium gluconate', fmt(r.caConc,0), 'mg/100mL', r.caConc === 0) +
+    row('Magnesium sulfate', fmt(r.mg,2), 'mEq/kg', r.mg === 0);
+
+  $('ordersAdditives').innerHTML =
+    row('Cysteine', fmt(r.cysTotalMg,0), 'mg', r.cysTotalMg === 0) +
+    row('Levocarnitine', fmt(r.carnitine,0), 'mg/kg', r.carnitine === 0) +
+    row('Selenium', fmt(r.selenium,1), 'mcg/kg', r.selenium === 0) +
+    row('Zinc sulfate', fmt(r.zinc,0), 'mcg/kg', r.zinc === 0) +
+    row('Heparin', fmt(r.heparin,1), 'units/mL', r.heparin === 0) +
+    row('MVI-peds', r.mviOn ? fmt(r.mviVol,1) : '0', 'mL', !r.mviOn);
+
+  $('ordersIL').innerHTML =
+    row('Type', `${r.lipidType} ${r.lipidPct}%`, '') +
+    row('Goal', fmt(r.lipidGoal,2), 'g/kg/d') +
+    row('Volume', fmt(r.lipidVol,1), 'mL/day') +
+    row('Rate', fmt(r.lipidRate,2), 'mL/hr') +
+    row('Duration', '24 hr', '') +
+    row('Kcal', fmt(r.kcalLip,1), 'kcal/d');
+
+  $('ordersConc').innerHTML =
+    row('Dextrose', fmt(r.dexPct,1), '%') +
+    row('Amino acids', fmt(r.aaPct,2), '%') +
+    row('Na', fmt(r.naL,1), 'mEq/L') +
+    row('K', fmt(r.kL,1), 'mEq/L') +
+    row('Cl', fmt(r.clL,1), 'mEq/L') +
+    row('Acetate', fmt(r.acL,1), 'mEq/L') +
+    row('Ca (elem)', fmt(r.caL,1), 'mEq/L') +
+    row('Phos', fmt(r.phL,2), 'mmol/L') +
+    row('Mg', fmt(r.mgL,2), 'mEq/L');
+
+  $('ordersKcal').innerHTML =
+    row('Dextrose', fmt(r.kcalDex,1), 'kcal') +
+    row('Protein', fmt(r.kcalAA,1), 'kcal') +
+    row('Lipid', fmt(r.kcalLip,1), 'kcal') +
+    row('Non-protein', fmt(r.npc,1), 'kcal') +
+    row('NPC:N ratio', fmt(r.npcN,0), ':1') +
+    row('Ca:P mass ratio', fmt(r.caPRatio,2), ':1');
+
+  $('totalsBar').innerHTML = `
+    <div class="total-item"><div class="lbl">Total fluid</div><div class="v">${fmt(r.totalVol/r.wt,0)}<span class="u">mL/kg/d</span></div></div>
+    <div class="total-item"><div class="lbl">Total kcal</div><div class="v">${fmt(r.kcalTotal,0)}<span class="u">kcal/d</span></div></div>
+    <div class="total-item"><div class="lbl">Kcal / kg</div><div class="v">${fmt(r.kcalPerKg,0)}<span class="u">kcal/kg/d</span></div></div>
+    <div class="total-item"><div class="lbl">Protein</div><div class="v">${fmt(r.aaGoal,1)}<span class="u">g/kg/d</span></div></div>`;
+}
+
+function card(lbl, val, u, cls, msg) {
+  return `<div class="safety-card ${cls}"><div class="lbl">${lbl}</div><div class="val">${val}${u?' <span class="u">'+u+'</span>':''}</div><div class="msg">${msg}</div></div>`;
+}
+
+function renderSafety(r) {
+  const cards = [];
+  const protocol = getProtocol(r.bw);
+  const day = getProtocolDay(r.bw, r.dol).day;
+
+  let girCls='ok', girMsg='Within target range';
+  if (r.gir < protocol.girMin) { girCls='alert'; girMsg=`Below protocol min (${protocol.girMin})`; }
+  else if (r.gir > 12 && r.gir <= 14) { girCls='warn'; girMsg='High GIR — monitor glucose'; }
+  else if (r.gir > 14) { girCls='alert'; girMsg='Exceeds max GIR (14)'; }
+  cards.push(card('GIR', fmt(r.gir,1), 'mg/kg/min', girCls, girMsg));
+
+  let dexCls='ok', dexMsg='Acceptable concentration';
+  if (r.line==='peripheral' && r.dexPct>12.5) { dexCls='alert'; dexMsg='Exceeds 12.5% peripheral limit'; }
+  else if (r.line==='peripheral' && r.dexPct>10) { dexCls='warn'; dexMsg='High for peripheral; watch site'; }
+  else if (r.dexPct>25) { dexCls='warn'; dexMsg='Very concentrated — confirm central line'; }
+  cards.push(card('Dextrose', fmt(r.dexPct,1), '%', dexCls, dexMsg));
+
+  let osmCls='ok', osmMsg='Within limits';
+  if (r.line==='peripheral') {
+    if (r.osm>900) { osmCls='alert'; osmMsg='Exceeds 900 mOsm/L peripheral limit'; }
+    else if (r.osm>800) { osmCls='warn'; osmMsg='Approaching peripheral limit'; }
+  } else if (r.osm>1800) { osmCls='warn'; osmMsg='Very high even for central'; }
+  cards.push(card('Osmolarity', fmt(r.osm,0), 'mOsm/L', osmCls, osmMsg));
+
+  let capCls, capMsg;
+  const aaAbove2 = r.aaPct>=2, cysPresent = r.cysMgPerG>=30;
+  let sumLimit = 40;
+  if (aaAbove2 && cysPresent) sumLimit = 60; else if (aaAbove2) sumLimit = 50;
+  if (r.caPsum < sumLimit*0.8) { capCls='ok'; capMsg=`Sum ${fmt(r.caPsum,0)} (limit ~${sumLimit}) — safe`; }
+  else if (r.caPsum < sumLimit) { capCls='warn'; capMsg=`Sum ${fmt(r.caPsum,0)} near limit ${sumLimit}`; }
+  else { capCls='alert'; capMsg=`Sum ${fmt(r.caPsum,0)} > ${sumLimit} — precipitation risk`; }
+  cards.push(card('Ca + P (mEq/L + mmol/L)', fmt(r.caPsum,0), '', capCls, capMsg));
+
+  let naCls='ok', naMsg='Reasonable total Na';
+  if (r.naTot > 5) { naCls='warn'; naMsg='High total Na — verify intent'; }
+  cards.push(card('Total Na', fmt(r.naTot,1), 'mEq/kg/d', naCls, naMsg));
+
+  let kCls='ok', kMsg='Reasonable total K';
+  if (r.kTot > 4) { kCls='warn'; kMsg='High total K — verify renal function'; }
+  else if (r.kTot > 3) { kCls='warn'; kMsg='K at upper range'; }
+  cards.push(card('Total K', fmt(r.kTot,1), 'mEq/kg/d', kCls, kMsg));
+
+  let aaCls='ok', aaMsg='Within range';
+  if (r.aaGoal>4.5) { aaCls='alert'; aaMsg='Exceeds 4.5 g/kg/d max'; }
+  else if (r.aaGoal>4) { aaCls='warn'; aaMsg='At upper limit'; }
+  else if (r.aaGoal<1.5 && day.aa!=null) { aaCls='warn'; aaMsg='Below minimum anabolic dose'; }
+  cards.push(card('Amino acids', fmt(r.aaGoal,1), 'g/kg/d', aaCls, aaMsg));
+
+  let lipCls='ok', lipMsg='Within range';
+  if (r.lipidGoal>3.5) { lipCls='alert'; lipMsg='Exceeds 3.5 g/kg/d max'; }
+  else if (r.lipidGoal>3) { lipCls='warn'; lipMsg='At upper limit'; }
+  cards.push(card('Lipid', fmt(r.lipidGoal,1), 'g/kg/d', lipCls, lipMsg));
+
+  let ltCls='ok', ltMsg=`Matches protocol (${protocol.lipidType})`;
+  if (r.lipidType !== protocol.lipidType) {
+    if (r.bw<1000 && r.lipidType==='IL') { ltCls='alert'; ltMsg='Protocol calls for SMOF if <1000g'; }
+    else if (r.bw>=1000 && r.lipidType==='SMOF') { ltCls='warn'; ltMsg='Default IL ≥1000g; SMOF ok if cholestasis'; }
+  }
+  cards.push(card('Lipid type', r.lipidType, '', ltCls, ltMsg));
+
+  const tfiActual = r.totalVol / r.wt;
+  let tfiCls='ok', tfiMsg='Matches goal';
+  if (day.tfg != null) {
+    const diff = tfiActual - day.tfg;
+    if (Math.abs(diff)>20) { tfiCls='warn'; tfiMsg=`${diff>0?'+':''}${fmt(diff,0)} from protocol ${day.tfg} (±20)`; }
+    else tfiMsg = `Within ±20 of protocol ${day.tfg}`;
+  }
+  if (tfiActual>180) { tfiCls='warn'; tfiMsg='High TFI — volume overload risk'; }
+  else if (tfiActual<60) { tfiCls='warn'; tfiMsg='Low TFI — check renal/insensible'; }
+  cards.push(card('Total fluid vs protocol', fmt(tfiActual,0), 'mL/kg/d', tfiCls, tfiMsg));
+
+  let volCls='ok', volMsg='TPN volume adequate';
+  if (r.tpnVol<=0) { volCls='alert'; volMsg='TPN volume ≤ 0 — reduce enteral/other/lipid'; }
+  else if (r.tpnVol<20) { volCls='warn'; volMsg='Very low TPN volume — high concentrations'; }
+  cards.push(card('TPN volume', fmt(r.tpnVol,1), 'mL/d', volCls, volMsg));
+
+  $('safetyGrid').innerHTML = cards.join('');
+}
+
+function recalc() {
+  const r = calc(); if (!r) return;
+  renderProtocolRibbon();
+  renderElyteTotals(r);
+  renderOrders(r);
+  renderSafety(r);
+  if ($('ladderPanel').classList.contains('open')) renderLadder();
+}
+
+recalc();
+</script>
+
+</body>
+</html>
